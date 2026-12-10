@@ -23,11 +23,31 @@ Den API-Key änderst du über **Neu konfigurieren** in der Integration.
 
 ### Im Dashboard
 
-Füge eine **Media-Control-Karte** mit der TV-Launcher-Entität hinzu und öffne **Medien durchsuchen**:
+Pro TV gibt es zwei Entitäten:
+
+- `media_player.tv_launcher_<tv>`: der Katalog-Browser
+- `text.tv_launcher_<tv>_suche` (bzw. `_search`): das Suchfeld
+
+Beispiel-Karten:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: entities
+    entities:
+      - entity: text.tv_launcher_wohnzimmer_suche
+  - type: media-control
+    entity: media_player.tv_launcher_wohnzimmer
+```
+
+In der Media-Control-Karte öffnest du **Medien durchsuchen**:
 
 - Anbieter wählen (Netflix)
-- Kategorie wählen (Beliebt, Neu, Bestbewertet) oder oben suchen
+- Kategorie wählen (Beliebt, Neu, Bestbewertet), oder
+- **Suche**: Steht etwas im Suchfeld, erscheint ganz oben der Ordner *Suche: „…“*. Er durchsucht den **gesamten** Katalog des Anbieters über TMDB (nicht nur die geladene Liste). Über *Mehr …* kommen weitere Treffer.
 - Film anklicken: er startet auf dem TV
+
+Das Filterfeld oben im Medienbrowser von Home Assistant filtert nur die gerade angezeigte Liste. Für die Katalogsuche ist das Suchfeld der Integration gedacht.
 
 Gezeigt werden nur Filme, die im eingestellten Land im Abo des Anbieters enthalten sind.
 

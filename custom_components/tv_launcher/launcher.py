@@ -9,11 +9,14 @@ import logging
 from homeassistant.const import STATE_OFF
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.config_entries import ConfigSubentry
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.storage import Store
 
 from .api import Movie, TmdbClient, WikidataError, WikidataResolver
 from .const import (
     CLOSE_DELAY,
+    DOMAIN,
     TURN_ON_SETTLE,
     TURN_ON_TIMEOUT,
     WEBOSTV_DOMAIN,
@@ -25,6 +28,16 @@ _LOGGER = logging.getLogger(__name__)
 SAVE_DELAY = 30
 
 
+def tv_device_info(subentry: ConfigSubentry) -> DeviceInfo:
+    """One device per TV subentry, shared by its media player and search field."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, subentry.subentry_id)},
+        name=f"TV Launcher {subentry.title}",
+        manufacturer="TV Launcher",
+        model="Catalog browser",
+    )
+
+
 @dataclass
 class TvLauncherData:
     """Runtime data of the main config entry."""
@@ -34,6 +47,11 @@ class TvLauncherData:
     store: Store
     # provider key -> TMDB id (as str) -> provider title id
     ids: dict[str, dict[str, str]] = field(default_factory=dict)
+    # subentry id (TV) -> current text of that TV's search field
+    queries: dict[str, str] = field(default_factory=dict)
+
+    def set_query(self, tv_id: str, query: str) -> None:
+        self.queries[tv_id] = query.strip()
 
     async def async_load(self) -> None:
         self.ids = await self.store.async_load() or {}

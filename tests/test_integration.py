@@ -185,7 +185,7 @@ async def test_browse(hass, tv, webos):
 async def test_search(hass, tv, webos):
     entry = await _setup(hass, tv)
     player = _player(hass, entry)
-    search = AsyncMock(return_value=[INCEPTION])
+    search = AsyncMock(return_value=([INCEPTION], None))
     with patch.object(entry.runtime_data.tmdb, "search_on_provider", search):
         result = await player.async_search_media(SearchMediaQuery(search_query="incep"))
     search.assert_awaited_once_with("incep", 8)
@@ -268,3 +268,68 @@ async def test_diagnostics_redacts_key(hass, tv, webos):
     assert diag["data"][CONF_API_KEY] == "**REDACTED**"
 
 
+
+
+SEARCH_TEXT = "text.tv_launcher_wohnzimmer_search"
+
+
+async def test_search_field_drives_search_folder(hass, tv, webos):
+    entry = await _setup(hass, tv)
+    player = _player(hass, entry)
+
+    # Empty field: no search folder.
+    assert hass.states.get(SEARCH_TEXT).state == ""
+    folder = await player.async_browse_media(None, "netflix")
+    assert "netflix/search/1" not in [c.media_content_id for c in folder.children]
+
+    await hass.services.async_call(
+        "text", "set_value", {"entity_id": SEARCH_TEXT, "value": "Inception"}, blocking=True
+    )
+    root = await player.async_browse_media()
+    assert root.children[0].media_content_id == "netflix/search/1"
+    folder = await player.async_browse_media(None, "netflix")
+    assert folder.children[0].media_content_id == "netflix/search/1"
+    assert folder.children[0].title == "Suche: „Inception“"
+
+    search = AsyncMock(return_value=([INCEPTION], 4))
+    with patch.object(entry.runtime_data.tmdb, "search_on_provider", search):
+        results = await player.async_browse_media(None, "netflix/search/1")
+    search.assert_awaited_once_with("Inception", 8, start_page=1)
+    assert [c.media_content_id for c in results.children] == [
+        "netflix/movie/27205",
+        "netflix/search/4",
+    ]
+
+
+async def test_search_on_provider_scans_pages(hass):
+    from custom_components.tv_launcher.api import TmdbClient
+
+    client = TmdbClient(None, "key")
+    pages = {
+        1: Page([Movie(i, f"M{i}", None, None) for i in range(1, 21)], 1, 5),
+        2: Page([Movie(i, f"M{i}", None, None) for i in range(21, 41)], 2, 5),
+        3: Page([Movie(i, f"M{i}", None, None) for i in range(41, 61)], 3, 5),
+    }
+
+    async def search(query, page=1):
+        return pages[page]
+
+    async def providers(tmdb_id):
+        # Every 5th title is on Netflix (provider 8).
+        return {8} if tmdb_id % 5 == 0 else {337}
+
+    with (
+        patch.object(client, "search", side_effect=search),
+        patch.object(client, "streaming_provider_ids", side_effect=providers),
+    ):
+        movies, next_page = await client.search_on_provider("m", 8)
+    assert [m.tmdb_id for m in movies] == [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]
+    assert next_page == 4
+
+    with (
+        patch.object(client, "search", side_effect=search),
+        patch.object(client, "streaming_provider_ids", side_effect=providers),
+    ):
+        movies, next_page = await client.search_on_provider("m", 8, min_results=4)
+    assert [m.tmdb_id for m in movies] == [5, 10, 15, 20]
+    assert next_page == 2

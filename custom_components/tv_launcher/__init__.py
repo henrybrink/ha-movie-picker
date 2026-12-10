@@ -34,7 +34,7 @@ from .launcher import TvLauncherData, async_launch
 from .providers import PROVIDERS, ProviderError, get_provider
 from .tv import resolve_tv
 
-PLATFORMS = [Platform.MEDIA_PLAYER]
+PLATFORMS = [Platform.MEDIA_PLAYER, Platform.TEXT]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 

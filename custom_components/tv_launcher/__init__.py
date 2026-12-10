@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import MappingProxyType
 
 import voluptuous as vol
 
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ConfigEntryAuthFailed, ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers import entity_registry as er
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -34,7 +38,10 @@ from .launcher import TvLauncherData, async_launch
 from .providers import PROVIDERS, ProviderError, get_provider
 from .tv import resolve_tv
 
-PLATFORMS = [Platform.MEDIA_PLAYER, Platform.TEXT]
+PLATFORMS = [Platform.MEDIA_PLAYER]
+
+CARD_URL = f"/{DOMAIN}/tv-launcher-card.js"
+CARD_FILE = Path(__file__).parent / "www" / "tv-launcher-card.js"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -76,7 +83,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_launch(hass, tv, request)
 
     hass.services.async_register(DOMAIN, SERVICE_PLAY, _play, schema=PLAY_SCHEMA)
+    await _async_register_card(hass)
     return True
+
+
+async def _async_register_card(hass: HomeAssistant) -> None:
+    """Serve the dashboard card and load it on every dashboard (no manual resource)."""
+    if hass.http is None:
+        return
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)]
+    )
+    # Version query busts the browser cache after updates.
+    version = int((await hass.async_add_executor_job(CARD_FILE.stat)).st_mtime)
+    add_extra_js_url(hass, f"{CARD_URL}?v={version}")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: TvLauncherConfigEntry) -> bool:
@@ -94,9 +114,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: TvLauncherConfigEntry) -
     await data.async_load()
     entry.runtime_data = data
 
+    _remove_search_field_entities(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _remove_search_field_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """v0.3 had a text entity per TV for searching; the dashboard card replaces it."""
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain == "text":
+            registry.async_remove(entity.entity_id)
 
 
 async def _async_reload(hass: HomeAssistant, entry: TvLauncherConfigEntry) -> None:

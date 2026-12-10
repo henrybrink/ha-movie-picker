@@ -47,12 +47,15 @@ def test_movie_from_api():
     MediaId("netflix"),
     MediaId("netflix", "popular", 3),
     MediaId("netflix", tmdb_id=27205),
+    MediaId("netflix", "search", 2, query="Die Welle / 2008"),
 ])
 def test_media_id_roundtrip(mid):
     assert parse_media_id(str(mid)) == mid
 
 
-@pytest.mark.parametrize("value", ["netflix/movie/abc", "a/b/c/d", "netflix/popular/0"])
+@pytest.mark.parametrize("value", [
+    "netflix/movie/abc", "a/b/c/d", "netflix/popular/0", "netflix/search/1/%20", "netflix/search",
+])
 def test_media_id_invalid(value):
     with pytest.raises(ValueError):
         parse_media_id(value)

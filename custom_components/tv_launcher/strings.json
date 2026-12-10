@@ -80,12 +80,5 @@
         }
       }
     }
-  },
-  "entity": {
-    "text": {
-      "search": {
-        "name": "Search"
-      }
-    }
   }
 }

@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose TV",
+        "data": {
+          "tv_entity_id": "Default TV"
+        }
+      }
+    },
+    "abort": {
+      "no_tv": "No LG webOS TV found. Set up the LG webOS TV integration first.",
+      "already_configured": "TV Launcher is already set up."
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Play title",
+      "description": "Start a title directly on the TV.",
+      "fields": {
+        "provider": {
+          "name": "Provider",
+          "description": "Streaming service."
+        },
+        "content": {
+          "name": "Title",
+          "description": "Share URL or title ID."
+        },
+        "entity_id": {
+          "name": "TV",
+          "description": "Optional. Defaults to the configured or only webOS TV."
+        }
+      }
+    }
+  }
+}

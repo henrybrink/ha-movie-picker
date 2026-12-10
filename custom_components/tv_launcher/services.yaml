@@ -1,0 +1,20 @@
+play:
+  fields:
+    provider:
+      required: true
+      default: netflix
+      selector:
+        select:
+          options:
+            - netflix
+    content:
+      required: true
+      example: https://www.netflix.com/title/80189685
+      selector:
+        text:
+    entity_id:
+      required: false
+      selector:
+        entity:
+          integration: webostv
+          domain: media_player

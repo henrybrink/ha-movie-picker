@@ -1,0 +1,12 @@
+{
+  "domain": "tv_launcher",
+  "name": "TV Launcher",
+  "codeowners": ["@henrybrink"],
+  "config_flow": true,
+  "dependencies": ["webostv"],
+  "documentation": "https://github.com/henrybrink/ha-movie-picker",
+  "issue_tracker": "https://github.com/henrybrink/ha-movie-picker/issues",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "0.1.0"
+}

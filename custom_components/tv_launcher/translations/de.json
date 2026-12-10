@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TV wählen",
+        "data": {
+          "tv_entity_id": "Standard-TV"
+        }
+      }
+    },
+    "abort": {
+      "no_tv": "Kein LG-webOS-TV gefunden. Richte zuerst die Integration LG webOS TV ein.",
+      "already_configured": "TV Launcher ist bereits eingerichtet."
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Titel abspielen",
+      "description": "Startet einen Titel direkt auf dem TV.",
+      "fields": {
+        "provider": {
+          "name": "Anbieter",
+          "description": "Streamingdienst."
+        },
+        "content": {
+          "name": "Titel",
+          "description": "Teilen-Link oder Titel-ID."
+        },
+        "entity_id": {
+          "name": "TV",
+          "description": "Optional. Standard ist der eingerichtete bzw. einzige webOS-TV."
+        }
+      }
+    }
+  }
+}

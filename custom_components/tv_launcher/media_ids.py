@@ -3,6 +3,8 @@
   ""                                  root: list of providers
   "netflix"                           provider: list of categories
   "netflix/popular/2"                 category page 2
+  "netflix/search/2"                  search results (query from the TV's search field),
+                                      continuing at TMDB search page 2
   "netflix/movie/27205"               playable movie (TMDB id)
 """
 

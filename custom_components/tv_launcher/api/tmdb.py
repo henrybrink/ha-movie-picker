@@ -82,6 +82,9 @@ class TmdbClient:
         self._api_key = api_key.strip()
         self.language = language
         self.region = region.upper()
+        # TMDB id -> provider ids streaming it in the region (per session, small).
+        self._providers: dict[int, set[int]] = {}
+        self._limit = asyncio.Semaphore(8)
 
     def _auth(self) -> tuple[dict[str, str], dict[str, str]]:
         # v4 read access tokens are JWTs; v3 keys are 32 hex characters.
@@ -131,25 +134,49 @@ class TmdbClient:
         return _page(await self._get("/search/movie", params))
 
     async def streaming_provider_ids(self, tmdb_id: int) -> set[int]:
-        """Provider ids that stream a movie (flatrate) in the configured region."""
-        data = await self._get(f"/movie/{tmdb_id}/watch/providers")
+        """Provider ids that stream a movie (flatrate) in the configured region (cached)."""
+        if (cached := self._providers.get(tmdb_id)) is not None:
+            return cached
+        async with self._limit:
+            data = await self._get(f"/movie/{tmdb_id}/watch/providers")
         region = (data.get("results") or {}).get(self.region) or {}
-        return {int(p["provider_id"]) for p in region.get("flatrate", [])}
+        found = {int(p["provider_id"]) for p in region.get("flatrate", [])}
+        self._providers[tmdb_id] = found
+        return found
 
     async def search_on_provider(
-        self, query: str, provider_id: int, limit: int = 12
-    ) -> list[Movie]:
-        """Search, then keep only results streamable on the provider."""
-        candidates = (await self.search(query)).movies[:limit]
-        results = await asyncio.gather(
-            *(self.streaming_provider_ids(m.tmdb_id) for m in candidates),
-            return_exceptions=True,
-        )
-        return [
-            movie
-            for movie, providers in zip(candidates, results, strict=True)
-            if isinstance(providers, set) and provider_id in providers
-        ]
+        self,
+        query: str,
+        provider_id: int,
+        start_page: int = 1,
+        min_results: int = 10,
+        max_pages: int = 3,
+    ) -> tuple[list[Movie], int | None]:
+        """Search the whole TMDB catalog, keep titles streamable on the provider.
+
+        TMDB search cannot filter by provider, so each result is checked. Reads up to
+        max_pages TMDB pages until min_results matches are found. Returns the matches
+        and the TMDB page to continue from (None when there are no more results).
+        """
+        matches: list[Movie] = []
+        page = start_page
+        for _ in range(max_pages):
+            result = await self.search(query, page)
+            checked = await asyncio.gather(
+                *(self.streaming_provider_ids(m.tmdb_id) for m in result.movies),
+                return_exceptions=True,
+            )
+            matches.extend(
+                movie
+                for movie, providers in zip(result.movies, checked, strict=True)
+                if isinstance(providers, set) and provider_id in providers
+            )
+            if not result.has_more:
+                return matches, None
+            page += 1
+            if len(matches) >= min_results:
+                break
+        return matches, page
 
     async def movie(self, tmdb_id: int) -> Movie:
         return Movie.from_api(await self._get(f"/movie/{tmdb_id}", {"language": self.language}))

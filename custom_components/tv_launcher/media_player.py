@@ -18,17 +18,18 @@ from homeassistant.components.media_player import (
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from . import TvLauncherConfigEntry
 from .api import Movie, TmdbError
 from .api.tmdb import CATEGORIES
-from .const import CONF_TV, DOMAIN, SUBENTRY_TV
-from .launcher import TvLauncherData, async_launch
+from .const import CONF_TV, SUBENTRY_TV
+from .launcher import TvLauncherData, async_launch, tv_device_info
 from .media_ids import MediaId, parse_media_id
 from .providers import PROVIDERS, Provider, ProviderError
+
+SEARCH = "search"
 
 CATEGORY_TITLES = {
     "popular": "Beliebt",
@@ -66,13 +67,9 @@ class TvLauncherPlayer(MediaPlayerEntity):
     def __init__(self, data: TvLauncherData, subentry: ConfigSubentry) -> None:
         self._data = data
         self._tv: str = subentry.data[CONF_TV]
+        self._tv_id = subentry.subentry_id
         self._attr_unique_id = subentry.subentry_id
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, subentry.subentry_id)},
-            name=f"TV Launcher {subentry.title}",
-            manufacturer="TV Launcher",
-            model="Catalog browser",
-        )
+        self._attr_device_info = tv_device_info(subentry)
         self._attr_extra_state_attributes = {"tv_entity_id": self._tv}
 
     async def async_added_to_hass(self) -> None:
@@ -104,11 +101,14 @@ class TvLauncherPlayer(MediaPlayerEntity):
         except ValueError as err:
             raise BrowseError(str(err)) from err
 
+        query = self._data.queries.get(self._tv_id, "")
         if mid.provider is None:
-            return _root()
+            return _root(query)
         provider = _provider(mid.provider, BrowseError)
         if mid.category is None:
-            return _provider_folder(provider)
+            return _provider_folder(provider, query)
+        if mid.category == SEARCH:
+            return await self._browse_search(provider, query, mid.page)
         if mid.category not in CATEGORIES:
             raise BrowseError(f"Unknown category: {mid.category}")
         try:
@@ -131,6 +131,22 @@ class TvLauncherPlayer(MediaPlayerEntity):
             title += f" (Seite {mid.page})"
         return _folder(mid, title, children)
 
+    async def _browse_search(self, provider: Provider, query: str, page: int) -> BrowseMedia:
+        """Search results across the provider's whole catalog (server side, via TMDB)."""
+        mid = MediaId(provider.key, SEARCH, page)
+        if not query:
+            return _folder(mid, f"{provider.name}: Suche (Suchfeld ist leer)", [])
+        try:
+            movies, next_page = await self._data.tmdb.search_on_provider(
+                query, provider.tmdb_provider_id, start_page=page
+            )
+        except TmdbError as err:
+            raise BrowseError(f"TMDB: {err}") from err
+        children = [_movie_item(provider, m) for m in movies]
+        if next_page is not None:
+            children.append(_folder(MediaId(provider.key, SEARCH, next_page), "Mehr …"))
+        return _folder(mid, f"{provider.name}: {_search_title(query)}", children)
+
     async def async_search_media(self, query: SearchMediaQuery) -> SearchMedia:
         scope: MediaId = MediaId()
         try:
@@ -145,7 +161,7 @@ class TvLauncherPlayer(MediaPlayerEntity):
         results: list[BrowseMedia] = []
         for provider in providers:
             try:
-                movies = await self._data.tmdb.search_on_provider(
+                movies, _ = await self._data.tmdb.search_on_provider(
                     query.search_query, provider.tmdb_provider_id
                 )
             except TmdbError as err:
@@ -198,25 +214,28 @@ def _folder(
     )
 
 
-def _root() -> BrowseMedia:
-    root = _folder(
-        MediaId(),
-        "TV Launcher",
-        [_folder(MediaId(p.key), p.name) for p in PROVIDERS.values()],
-    )
-    root.children_media_class = MediaClass.APP
-    return root
+def _search_title(query: str) -> str:
+    return f"Suche: „{query}“"
 
 
-def _provider_folder(provider: Provider) -> BrowseMedia:
-    return _folder(
-        MediaId(provider.key),
-        provider.name,
-        [
-            _folder(MediaId(provider.key, category), title)
-            for category, title in CATEGORY_TITLES.items()
-        ],
-    )
+def _root(query: str) -> BrowseMedia:
+    children = [_folder(MediaId(p.key), p.name) for p in PROVIDERS.values()]
+    if query:
+        children = [
+            _folder(MediaId(p.key, SEARCH), f"{p.name}: {_search_title(query)}")
+            for p in PROVIDERS.values()
+        ] + children
+    return _folder(MediaId(), "TV Launcher", children)
+
+
+def _provider_folder(provider: Provider, query: str) -> BrowseMedia:
+    children = [
+        _folder(MediaId(provider.key, category), title)
+        for category, title in CATEGORY_TITLES.items()
+    ]
+    if query:
+        children.insert(0, _folder(MediaId(provider.key, SEARCH), _search_title(query)))
+    return _folder(MediaId(provider.key), provider.name, children)
 
 
 def _movie_item(provider: Provider, movie: Movie) -> BrowseMedia:

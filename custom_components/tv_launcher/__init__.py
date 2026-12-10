@@ -14,6 +14,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ConfigEntryAuthFailed, ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers import entity_registry as er
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -113,9 +114,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: TvLauncherConfigEntry) -
     await data.async_load()
     entry.runtime_data = data
 
+    _remove_search_field_entities(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _remove_search_field_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """v0.3 had a text entity per TV for searching; the dashboard card replaces it."""
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain == "text":
+            registry.async_remove(entity.entity_id)
 
 
 async def _async_reload(hass: HomeAssistant, entry: TvLauncherConfigEntry) -> None:

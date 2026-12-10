@@ -327,3 +327,21 @@ async def test_search_on_provider_scans_pages(hass):
         movies, next_page = await client.search_on_provider("m", 8, min_results=4)
     assert [m.tmdb_id for m in movies] == [5, 10, 15, 20]
     assert next_page == 2
+
+
+async def test_old_search_field_entity_is_removed(hass, tv, webos):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=2,
+        unique_id=DOMAIN,
+        data={CONF_API_KEY: "key", CONF_REGION: "DE"},
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "text", DOMAIN, "sub_search", config_entry=entry, suggested_object_id="old_search"
+    )
+    with patch("homeassistant.components.webostv.async_setup", return_value=True):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(old.entity_id) is None

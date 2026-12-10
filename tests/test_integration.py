@@ -270,35 +270,29 @@ async def test_diagnostics_redacts_key(hass, tv, webos):
 
 
 
-SEARCH_TEXT = "text.tv_launcher_wohnzimmer_search"
-
-
-async def test_search_field_drives_search_folder(hass, tv, webos):
+async def test_search_folder_from_media_id(hass, tv, webos):
     entry = await _setup(hass, tv)
     player = _player(hass, entry)
-
-    # Empty field: no search folder.
-    assert hass.states.get(SEARCH_TEXT).state == ""
-    folder = await player.async_browse_media(None, "netflix")
-    assert "netflix/search/1" not in [c.media_content_id for c in folder.children]
-
-    await hass.services.async_call(
-        "text", "set_value", {"entity_id": SEARCH_TEXT, "value": "Inception"}, blocking=True
-    )
-    root = await player.async_browse_media()
-    assert root.children[0].media_content_id == "netflix/search/1"
-    folder = await player.async_browse_media(None, "netflix")
-    assert folder.children[0].media_content_id == "netflix/search/1"
-    assert folder.children[0].title == "Suche: „Inception“"
-
     search = AsyncMock(return_value=([INCEPTION], 4))
     with patch.object(entry.runtime_data.tmdb, "search_on_provider", search):
-        results = await player.async_browse_media(None, "netflix/search/1")
-    search.assert_awaited_once_with("Inception", 8, start_page=1)
+        results = await player.async_browse_media("video", "netflix/search/1/die%20welle")
+    search.assert_awaited_once_with("die welle", 8, start_page=1)
     assert [c.media_content_id for c in results.children] == [
         "netflix/movie/27205",
-        "netflix/search/4",
+        "netflix/search/4/die%20welle",
     ]
+
+
+async def test_card_is_served_and_registered(hass, tv, webos, hass_client):
+    await _setup(hass, tv)
+    from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
+
+    urls = list(hass.data[DATA_EXTRA_MODULE_URL].urls)
+    assert any(u.startswith("/tv_launcher/tv-launcher-card.js?v=") for u in urls)
+    client = await hass_client()
+    resp = await client.get("/tv_launcher/tv-launcher-card.js")
+    assert resp.status == 200
+    assert "customElements.define(\"tv-launcher-card\"" in await resp.text()
 
 
 async def test_search_on_provider_scans_pages(hass):

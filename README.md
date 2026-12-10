@@ -23,33 +23,21 @@ Den API-Key änderst du über **Neu konfigurieren** in der Integration.
 
 ### Im Dashboard
 
-Pro TV gibt es zwei Entitäten:
-
-- `media_player.tv_launcher_<tv>`: der Katalog-Browser
-- `text.tv_launcher_<tv>_suche` (bzw. `_search`): das Suchfeld
-
-Beispiel-Karten:
+Die Integration bringt eine eigene Karte mit und lädt sie automatisch, du musst keine Ressource anlegen. Dashboard bearbeiten → Karte hinzufügen → **TV Launcher**, oder per YAML:
 
 ```yaml
-type: vertical-stack
-cards:
-  - type: entities
-    entities:
-      - entity: text.tv_launcher_wohnzimmer_suche
-  - type: media-control
-    entity: media_player.tv_launcher_wohnzimmer
+type: custom:tv-launcher-card
+entity: media_player.tv_launcher_wohnzimmer
+# title: Filme          # optional
 ```
 
-In der Media-Control-Karte öffnest du **Medien durchsuchen**:
+Die Karte zeigt:
 
-- Anbieter wählen (Netflix)
-- Kategorie wählen (Beliebt, Neu, Bestbewertet), oder
-- **Suche**: Steht etwas im Suchfeld, erscheint ganz oben der Ordner *Suche: „…“*. Er durchsucht den **gesamten** Katalog des Anbieters über TMDB (nicht nur die geladene Liste). Über *Mehr …* kommen weitere Treffer.
-- Film anklicken: er startet auf dem TV
+- ein **Suchfeld**, das den **gesamten** Katalog des Anbieters durchsucht (über TMDB, auf dem Server)
+- die Kategorien Beliebt, Neu und Bestbewertet, mit „Mehr laden“
+- ein Poster-Raster: ein Tipp auf einen Film startet ihn auf dem TV
 
-Das Filterfeld oben im Medienbrowser von Home Assistant filtert nur die gerade angezeigte Liste. Für die Katalogsuche ist das Suchfeld der Integration gedacht.
-
-Gezeigt werden nur Filme, die im eingestellten Land im Abo des Anbieters enthalten sind.
+Gezeigt werden nur Filme, die im eingestellten Land im Abo des Anbieters enthalten sind. Der Medienbrowser von Home Assistant („Medien durchsuchen“) funktioniert weiterhin, sein Filterfeld durchsucht aber nur die gerade angezeigte Liste.
 
 ### Als Aktion
 

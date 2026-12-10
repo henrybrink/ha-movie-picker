@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import MappingProxyType
 
 import voluptuous as vol
 
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -34,7 +37,10 @@ from .launcher import TvLauncherData, async_launch
 from .providers import PROVIDERS, ProviderError, get_provider
 from .tv import resolve_tv
 
-PLATFORMS = [Platform.MEDIA_PLAYER, Platform.TEXT]
+PLATFORMS = [Platform.MEDIA_PLAYER]
+
+CARD_URL = f"/{DOMAIN}/tv-launcher-card.js"
+CARD_FILE = Path(__file__).parent / "www" / "tv-launcher-card.js"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -76,7 +82,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_launch(hass, tv, request)
 
     hass.services.async_register(DOMAIN, SERVICE_PLAY, _play, schema=PLAY_SCHEMA)
+    await _async_register_card(hass)
     return True
+
+
+async def _async_register_card(hass: HomeAssistant) -> None:
+    """Serve the dashboard card and load it on every dashboard (no manual resource)."""
+    if hass.http is None:
+        return
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)]
+    )
+    # Version query busts the browser cache after updates.
+    version = int((await hass.async_add_executor_job(CARD_FILE.stat)).st_mtime)
+    add_extra_js_url(hass, f"{CARD_URL}?v={version}")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: TvLauncherConfigEntry) -> bool:

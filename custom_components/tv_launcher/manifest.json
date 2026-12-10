@@ -6,11 +6,13 @@
   ],
   "config_flow": true,
   "dependencies": [
-    "webostv"
+    "webostv",
+    "http",
+    "frontend"
   ],
   "documentation": "https://github.com/henrybrink/ha-movie-picker",
   "issue_tracker": "https://github.com/henrybrink/ha-movie-picker/issues",
   "iot_class": "cloud_polling",
   "requirements": [],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

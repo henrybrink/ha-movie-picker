@@ -47,11 +47,6 @@ class TvLauncherData:
     store: Store
     # provider key -> TMDB id (as str) -> provider title id
     ids: dict[str, dict[str, str]] = field(default_factory=dict)
-    # subentry id (TV) -> current text of that TV's search field
-    queries: dict[str, str] = field(default_factory=dict)
-
-    def set_query(self, tv_id: str, query: str) -> None:
-        self.queries[tv_id] = query.strip()
 
     async def async_load(self) -> None:
         self.ids = await self.store.async_load() or {}

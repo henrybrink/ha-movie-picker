@@ -3,6 +3,13 @@
 DOMAIN = "tv_launcher"
 WEBOSTV_DOMAIN = "webostv"
 
+# Main config entry
+CONF_API_KEY = "tmdb_api_key"
+CONF_REGION = "region"
+DEFAULT_REGION = "DE"
+
+# Subentry per TV
+SUBENTRY_TV = "tv"
 CONF_TV = "tv_entity_id"
 
 ATTR_PROVIDER = "provider"
@@ -16,3 +23,6 @@ CLOSE_DELAY = 2
 # Seconds to wait for the TV to come up after media_player.turn_on.
 TURN_ON_TIMEOUT = 30
 TURN_ON_SETTLE = 5
+
+STORAGE_KEY = f"{DOMAIN}.provider_ids"
+STORAGE_VERSION = 1

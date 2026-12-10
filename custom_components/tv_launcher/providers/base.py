@@ -21,7 +21,21 @@ class LaunchRequest:
 
 class Provider:
     key: str
+    name: str
     app_id: str
+    # TMDB watch provider id (catalog browsing).
+    tmdb_provider_id: int
+    # Wikidata property holding the provider's own title id (deep links).
+    wikidata_property: str
 
     def build(self, content: str) -> LaunchRequest:  # pragma: no cover
+        """Launch request from a share URL or a provider title id."""
         raise NotImplementedError
+
+    def build_search(self, query: str) -> LaunchRequest | None:
+        """Launch request that opens the app's search, or None if unsupported."""
+        return None
+
+    def build_open(self) -> LaunchRequest:
+        """Just open the app."""
+        return LaunchRequest(app_id=self.app_id)

@@ -2,15 +2,63 @@
   "config": {
     "step": {
       "user": {
-        "title": "TV wählen",
+        "title": "TV Launcher",
+        "description": "Die Katalogdaten kommen von TMDB (kostenloser API-Key unter themoviedb.org → Einstellungen → API). Verfügbarkeitsdaten: JustWatch. Dieses Produkt nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert.",
         "data": {
-          "tv_entity_id": "Standard-TV"
+          "tmdb_api_key": "TMDB-API-Key",
+          "region": "Land"
+        },
+        "data_description": {
+          "tmdb_api_key": "v3-API-Key oder v4-Lesezugriffstoken.",
+          "region": "Zweistelliger Ländercode, dessen Streaming-Katalog angezeigt wird, z. B. DE."
+        }
+      },
+      "reauth_confirm": {
+        "title": "TMDB-API-Key erforderlich",
+        "description": "Gib einen gültigen TMDB-API-Key ein.",
+        "data": {
+          "tmdb_api_key": "TMDB-API-Key",
+          "region": "Land"
+        }
+      },
+      "reconfigure": {
+        "title": "TV Launcher",
+        "data": {
+          "tmdb_api_key": "TMDB-API-Key",
+          "region": "Land"
         }
       }
     },
+    "error": {
+      "invalid_auth": "TMDB hat den API-Key abgelehnt.",
+      "cannot_connect": "TMDB ist nicht erreichbar."
+    },
     "abort": {
-      "no_tv": "Kein LG-webOS-TV gefunden. Richte zuerst die Integration LG webOS TV ein.",
-      "already_configured": "TV Launcher ist bereits eingerichtet."
+      "already_configured": "TV Launcher ist bereits eingerichtet.",
+      "reauth_successful": "API-Key aktualisiert.",
+      "reconfigure_successful": "Einstellungen aktualisiert."
+    }
+  },
+  "config_subentries": {
+    "tv": {
+      "entry_type": "TV",
+      "initiate_flow": {
+        "user": "TV hinzufügen"
+      },
+      "step": {
+        "user": {
+          "title": "TV hinzufügen",
+          "data": {
+            "tv_entity_id": "TV"
+          },
+          "data_description": {
+            "tv_entity_id": "LG-webOS-TV, den dieser Launcher steuert."
+          }
+        }
+      },
+      "abort": {
+        "no_tv": "Kein (weiterer) LG-webOS-TV gefunden. Richte zuerst die Integration LG webOS TV ein."
+      }
     }
   },
   "services": {
@@ -20,7 +68,7 @@
       "fields": {
         "provider": {
           "name": "Anbieter",
-          "description": "Streamingdienst."
+          "description": "Streaming-Dienst."
         },
         "content": {
           "name": "Titel",
@@ -28,7 +76,7 @@
         },
         "entity_id": {
           "name": "TV",
-          "description": "Optional. Standard ist der eingerichtete bzw. einzige webOS-TV."
+          "description": "Optional. Standard ist der einzige eingerichtete TV."
         }
       }
     }

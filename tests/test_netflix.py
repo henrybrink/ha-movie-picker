@@ -1,17 +1,7 @@
-import importlib.util
-import sys
-from pathlib import Path
-
 import pytest
 
-# Load providers without importing the HA-dependent package __init__.
-ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "tv_launcher" / "providers"
-spec = importlib.util.spec_from_file_location("providers", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)])
-providers = importlib.util.module_from_spec(spec)
-sys.modules["providers"] = providers
-spec.loader.exec_module(providers)
-
-from providers.netflix import extract_netflix_id  # noqa: E402
+from custom_components.tv_launcher.providers import ProviderError, get_provider
+from custom_components.tv_launcher.providers.netflix import extract_netflix_id
 
 EXPECTED = "m=http://api.netflix.com/catalog/titles/movies/80189685&source_type=4"
 
@@ -30,10 +20,22 @@ def test_extract(content):
 
 @pytest.mark.parametrize("content", ["", "abc", "https://example.com/title/80189685"])
 def test_invalid(content):
-    with pytest.raises(providers.ProviderError):
+    with pytest.raises(ProviderError):
         extract_netflix_id(content)
 
 
 def test_payload():
-    req = providers.get_provider("netflix").build("https://www.netflix.com/title/80189685")
+    req = get_provider("netflix").build("https://www.netflix.com/title/80189685")
     assert req.payload() == {"id": "netflix", "contentId": EXPECTED}
+
+
+def test_search_payload():
+    req = get_provider("netflix").build_search("Die Welle & mehr")
+    assert req.payload() == {
+        "id": "netflix",
+        "contentId": "m=https://www.netflix.com/search?q=Die%20Welle%20%26%20mehr&source_type=4",
+    }
+
+
+def test_open_payload():
+    assert get_provider("netflix").build_open().payload() == {"id": "netflix"}

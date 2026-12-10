@@ -1,35 +1,40 @@
-"""TV Launcher: start streaming titles directly on an LG webOS TV."""
+"""TV Launcher: browse streaming catalogs and start titles directly on an LG webOS TV."""
 
 from __future__ import annotations
 
-import asyncio
-import logging
+from types import MappingProxyType
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_OFF
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryAuthFailed, ServiceValidationError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
+from .api import TmdbClient, WikidataResolver
 from .const import (
     ATTR_CONTENT,
     ATTR_ENTITY_ID,
     ATTR_PROVIDER,
-    CLOSE_DELAY,
+    CONF_API_KEY,
+    CONF_REGION,
     CONF_TV,
+    DEFAULT_REGION,
     DOMAIN,
     SERVICE_PLAY,
-    TURN_ON_SETTLE,
-    TURN_ON_TIMEOUT,
-    WEBOSTV_DOMAIN,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+    SUBENTRY_TV,
 )
+from .launcher import TvLauncherData, async_launch
 from .providers import PROVIDERS, ProviderError, get_provider
 from .tv import resolve_tv
 
-_LOGGER = logging.getLogger(__name__)
+PLATFORMS = [Platform.MEDIA_PLAYER]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -41,63 +46,83 @@ PLAY_SCHEMA = vol.Schema(
     }
 )
 
+type TvLauncherConfigEntry = ConfigEntry[TvLauncherData]
+
+
+def configured_tvs(entry: ConfigEntry) -> list[str]:
+    return [
+        s.data[CONF_TV] for s in entry.subentries.values() if s.subentry_type == SUBENTRY_TV
+    ]
+
+
+def tmdb_language(hass: HomeAssistant, region: str) -> str:
+    lang = hass.config.language or "en"
+    return lang if "-" in lang else f"{lang}-{region}"
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the tv_launcher.play action."""
 
     async def _play(call: ServiceCall) -> None:
         entries = hass.config_entries.async_entries(DOMAIN)
-        configured = entries[0].data.get(CONF_TV) if entries else None
+        tvs = configured_tvs(entries[0]) if entries else []
         try:
-            tv = resolve_tv(hass, call.data.get(ATTR_ENTITY_ID), configured)
+            tv = resolve_tv(
+                hass, call.data.get(ATTR_ENTITY_ID), tvs[0] if len(tvs) == 1 else None
+            )
             request = get_provider(call.data[ATTR_PROVIDER]).build(call.data[ATTR_CONTENT])
         except (ValueError, ProviderError) as err:
             raise ServiceValidationError(str(err)) from err
-
-        await _ensure_on(hass, tv)
-
-        # A running app often ignores a new deep link, so close it first.
-        try:
-            await _webos(hass, tv, "system.launcher/close", {"id": request.app_id})
-            await asyncio.sleep(CLOSE_DELAY)
-        except HomeAssistantError as err:
-            _LOGGER.debug("Closing %s failed (probably not running): %s", request.app_id, err)
-
-        _LOGGER.debug("Launching on %s: %s", tv, request.payload())
-        await _webos(hass, tv, "system.launcher/launch", request.payload())
+        await async_launch(hass, tv, request)
 
     hass.services.async_register(DOMAIN, SERVICE_PLAY, _play, schema=PLAY_SCHEMA)
     return True
 
 
-async def _webos(hass: HomeAssistant, tv: str, command: str, payload: dict) -> None:
-    await hass.services.async_call(
-        WEBOSTV_DOMAIN,
-        "command",
-        {"entity_id": tv, "command": command, "payload": payload},
-        blocking=True,
+async def async_setup_entry(hass: HomeAssistant, entry: TvLauncherConfigEntry) -> bool:
+    if not entry.data.get(CONF_API_KEY):
+        # Entries from v0.1 have no key yet: ask for it via the reauth flow.
+        raise ConfigEntryAuthFailed("A TMDB API key is required")
+
+    session = async_get_clientsession(hass)
+    region = entry.data.get(CONF_REGION, DEFAULT_REGION)
+    data = TvLauncherData(
+        tmdb=TmdbClient(session, entry.data[CONF_API_KEY], tmdb_language(hass, region), region),
+        wikidata=WikidataResolver(session),
+        store=Store(hass, STORAGE_VERSION, STORAGE_KEY),
     )
+    await data.async_load()
+    entry.runtime_data = data
 
-
-async def _ensure_on(hass: HomeAssistant, tv: str) -> None:
-    state = hass.states.get(tv)
-    if state is None or state.state != STATE_OFF:
-        return
-    await hass.services.async_call("media_player", "turn_on", {"entity_id": tv}, blocking=True)
-    try:
-        async with asyncio.timeout(TURN_ON_TIMEOUT):
-            while (s := hass.states.get(tv)) is None or s.state == STATE_OFF:
-                await asyncio.sleep(1)
-    except TimeoutError as err:
-        raise HomeAssistantError(
-            f"{tv} did not turn on. Is a turn-on (Wake-on-LAN) automation set up?"
-        ) from err
-    await asyncio.sleep(TURN_ON_SETTLE)
-
-
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def _async_reload(hass: HomeAssistant, entry: TvLauncherConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: TvLauncherConfigEntry) -> bool:
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """v1 stored one default TV in data; v2 keeps the API key in data and TVs as subentries."""
+    if entry.version > 2:
+        return False
+    if entry.version == 1:
+        tv = entry.data.get(CONF_TV)
+        hass.config_entries.async_update_entry(entry, data={}, version=2)
+        if tv:
+            state = hass.states.get(tv)
+            hass.config_entries.async_add_subentry(
+                entry,
+                ConfigSubentry(
+                    data=MappingProxyType({CONF_TV: tv}),
+                    subentry_type=SUBENTRY_TV,
+                    title=state.name if state else tv,
+                    unique_id=tv,
+                ),
+            )
     return True

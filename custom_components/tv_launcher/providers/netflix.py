@@ -1,12 +1,16 @@
 """Netflix on LG webOS.
 
-Format confirmed on Henry's TV (2026-12-10):
+Title format confirmed on Henry's TV (2026-12-10):
   contentId = "m=http://api.netflix.com/catalog/titles/movies/<ID>&source_type=4"
+
+Search format used by other projects, NOT yet confirmed on an LG TV:
+  contentId = "m=https://www.netflix.com/search?q=<query>&source_type=4"
 """
 
 from __future__ import annotations
 
 import re
+from urllib.parse import quote
 
 from .base import LaunchRequest, Provider, ProviderError
 
@@ -26,7 +30,10 @@ def extract_netflix_id(content: str) -> str:
 
 class NetflixProvider(Provider):
     key = "netflix"
+    name = "Netflix"
     app_id = "netflix"
+    tmdb_provider_id = 8
+    wikidata_property = "P1874"
 
     def build(self, content: str) -> LaunchRequest:
         title_id = extract_netflix_id(content)
@@ -36,6 +43,16 @@ class NetflixProvider(Provider):
                 "contentId": (
                     "m=http://api.netflix.com/catalog/titles/movies/"
                     f"{title_id}&source_type=4"
+                )
+            },
+        )
+
+    def build_search(self, query: str) -> LaunchRequest | None:
+        return LaunchRequest(
+            app_id=self.app_id,
+            params={
+                "contentId": (
+                    f"m=https://www.netflix.com/search?q={quote(query)}&source_type=4"
                 )
             },
         )

@@ -13,6 +13,16 @@
           "region": "Two-letter country code whose streaming catalog is shown, e.g. DE."
         }
       },
+      "services": {
+        "title": "Streaming services",
+        "description": "The catalog and search only show movies and series included in these subscriptions.",
+        "data": {
+          "services": "Streaming services"
+        },
+        "data_description": {
+          "services": "If a title is on several of them, it starts on the one you picked first. Netflix opens the title directly; other services open their app for now."
+        }
+      },
       "reauth_confirm": {
         "title": "TMDB API key required",
         "description": "Enter a valid TMDB API key.",
@@ -31,12 +41,31 @@
     },
     "error": {
       "invalid_auth": "TMDB rejected the API key.",
-      "cannot_connect": "Could not reach TMDB."
+      "cannot_connect": "Could not reach TMDB. Submit to try again.",
+      "no_services": "Select at least one streaming service."
     },
     "abort": {
       "already_configured": "TV Launcher is already set up.",
       "reauth_successful": "API key updated.",
       "reconfigure_successful": "Settings updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Streaming services",
+        "description": "The catalog and search only show movies and series included in these subscriptions.",
+        "data": {
+          "services": "Streaming services"
+        },
+        "data_description": {
+          "services": "If a title is on several of them, it starts on the one you picked first. Netflix opens the title directly; other services open their app for now."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach TMDB. Submit to try again.",
+      "no_services": "Select at least one streaming service."
     }
   },
   "config_subentries": {

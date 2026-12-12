@@ -1,6 +1,7 @@
 """Netflix on LG webOS.
 
-Title format confirmed on Henry's TV (2026-12-10):
+Title format confirmed for movies on Henry's TV (2026-12-10); used for series too,
+NOT yet confirmed for series:
   contentId = "m=http://api.netflix.com/catalog/titles/movies/<ID>&source_type=4"
 
 Search format used by other projects, NOT yet confirmed on an LG TV:
@@ -32,7 +33,9 @@ class NetflixProvider(Provider):
     key = "netflix"
     name = "Netflix"
     app_id = "netflix"
-    tmdb_provider_id = 8
+    # Netflix, Netflix basic with Ads
+    tmdb_provider_ids = (8, 1796)
+    # Netflix ID, used for movies and series alike.
     wikidata_property = "P1874"
 
     def build(self, content: str) -> LaunchRequest:

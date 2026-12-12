@@ -1,13 +1,28 @@
 """HTTP clients for catalog data (no Home Assistant imports, so they are unit-testable)."""
 
-from .tmdb import Movie, TmdbAuthError, TmdbClient, TmdbError
+from .tmdb import (
+    MOVIE,
+    TV,
+    Page,
+    Title,
+    TmdbAuthError,
+    TmdbClient,
+    TmdbError,
+    WatchProvider,
+    tmdb_language,
+)
 from .wikidata import WikidataError, WikidataResolver
 
 __all__ = [
-    "Movie",
+    "MOVIE",
+    "TV",
+    "Page",
+    "Title",
     "TmdbAuthError",
     "TmdbClient",
     "TmdbError",
+    "WatchProvider",
     "WikidataError",
     "WikidataResolver",
+    "tmdb_language",
 ]

@@ -1,4 +1,4 @@
-"""Provider base class (no Home Assistant imports, so it is unit-testable)."""
+"""Provider base classes (no Home Assistant imports, so they are unit-testable)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,19 @@ class ProviderError(ValueError):
 
 
 @dataclass(frozen=True)
+class StreamingService:
+    """A streaming service the user selected, identified by its TMDB watch provider id."""
+
+    tmdb_id: int
+    name: str
+
+    @property
+    def key(self) -> str:
+        """Key used in media content ids."""
+        return str(self.tmdb_id)
+
+
+@dataclass(frozen=True)
 class LaunchRequest:
     app_id: str
     params: dict[str, Any] = field(default_factory=dict)
@@ -20,11 +33,13 @@ class LaunchRequest:
 
 
 class Provider:
+    """A service whose app can be deep linked to a title."""
+
     key: str
     name: str
     app_id: str
-    # TMDB watch provider id (catalog browsing).
-    tmdb_provider_id: int
+    # TMDB watch provider ids of this service (several for plans with ads etc.).
+    tmdb_provider_ids: tuple[int, ...]
     # Wikidata property holding the provider's own title id (deep links).
     wikidata_property: str
 

@@ -18,6 +18,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     return {
         "data": async_redact_data(dict(entry.data), TO_REDACT),
+        "options": dict(entry.options),
         "subentries": [s.as_dict() for s in entry.subentries.values()],
         "cached_ids": {k: len(v) for k, v in entry.runtime_data.ids.items()},
     }

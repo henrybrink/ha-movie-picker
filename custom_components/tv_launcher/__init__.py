@@ -19,7 +19,7 @@ import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
-from .api import TmdbClient, WikidataResolver
+from .api import TmdbClient, WikidataResolver, tmdb_language
 from .const import (
     ATTR_CONTENT,
     ATTR_ENTITY_ID,
@@ -34,14 +34,15 @@ from .const import (
     STORAGE_VERSION,
     SUBENTRY_TV,
 )
-from .launcher import TvLauncherData, async_launch
+from .launcher import TvLauncherData, async_launch, selected_services
 from .providers import PROVIDERS, ProviderError, get_provider
 from .tv import resolve_tv
+from . import websocket
 
 PLATFORMS = [Platform.MEDIA_PLAYER]
 
-CARD_URL = f"/{DOMAIN}/tv-launcher-card.js"
-CARD_FILE = Path(__file__).parent / "www" / "tv-launcher-card.js"
+FRONTEND_URL = f"/{DOMAIN}/tv-launcher.js"
+FRONTEND_FILE = Path(__file__).parent / "www" / "tv-launcher.js"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -62,11 +63,6 @@ def configured_tvs(entry: ConfigEntry) -> list[str]:
     ]
 
 
-def tmdb_language(hass: HomeAssistant, region: str) -> str:
-    lang = hass.config.language or "en"
-    return lang if "-" in lang else f"{lang}-{region}"
-
-
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the tv_launcher.play action."""
 
@@ -83,20 +79,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_launch(hass, tv, request)
 
     hass.services.async_register(DOMAIN, SERVICE_PLAY, _play, schema=PLAY_SCHEMA)
-    await _async_register_card(hass)
+    websocket.async_register(hass)
+    await _async_register_frontend(hass)
     return True
 
 
-async def _async_register_card(hass: HomeAssistant) -> None:
-    """Serve the dashboard card and load it on every dashboard (no manual resource)."""
+async def _async_register_frontend(hass: HomeAssistant) -> None:
+    """Serve the catalog dialog script and load it on every dashboard (no manual resource).
+
+    It replaces the more-info dialog of TV Launcher entities, e.g. when a tile card is tapped.
+    """
     if hass.http is None:
         return
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)]
+        [StaticPathConfig(FRONTEND_URL, str(FRONTEND_FILE), cache_headers=False)]
     )
     # Version query busts the browser cache after updates.
-    version = int((await hass.async_add_executor_job(CARD_FILE.stat)).st_mtime)
-    add_extra_js_url(hass, f"{CARD_URL}?v={version}")
+    version = int((await hass.async_add_executor_job(FRONTEND_FILE.stat)).st_mtime)
+    add_extra_js_url(hass, f"{FRONTEND_URL}?v={version}")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: TvLauncherConfigEntry) -> bool:
@@ -107,9 +107,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: TvLauncherConfigEntry) -
     session = async_get_clientsession(hass)
     region = entry.data.get(CONF_REGION, DEFAULT_REGION)
     data = TvLauncherData(
-        tmdb=TmdbClient(session, entry.data[CONF_API_KEY], tmdb_language(hass, region), region),
+        tmdb=TmdbClient(
+            session,
+            entry.data[CONF_API_KEY],
+            tmdb_language(hass.config.language, region),
+            region,
+        ),
         wikidata=WikidataResolver(session),
         store=Store(hass, STORAGE_VERSION, STORAGE_KEY),
+        services=selected_services(entry.options),
     )
     await data.async_load()
     entry.runtime_data = data
@@ -121,7 +127,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TvLauncherConfigEntry) -
 
 
 def _remove_search_field_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """v0.3 had a text entity per TV for searching; the dashboard card replaces it."""
+    """v0.3 had a text entity per TV for searching; the catalog dialog replaces it."""
     registry = er.async_get(hass)
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
         if entity.domain == "text":

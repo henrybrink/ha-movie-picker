@@ -1,4 +1,4 @@
-"""Resolve TMDB movie ids to streaming provider ids via Wikidata (CC0, no key needed)."""
+"""Resolve TMDB ids to streaming provider ids via Wikidata (CC0, no key needed)."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ from typing import Iterable
 import aiohttp
 
 SPARQL_URL = "https://query.wikidata.org/sparql"
-USER_AGENT = "TVLauncher-HomeAssistant/0.2 (https://github.com/henrybrink/ha-movie-picker)"
+USER_AGENT = "TVLauncher-HomeAssistant/0.5 (https://github.com/henrybrink/ha-movie-picker)"
 TIMEOUT = aiohttp.ClientTimeout(total=30)
 
-# Wikidata property holding the TMDB movie id.
-TMDB_MOVIE_PROPERTY = "P4947"
+# Wikidata properties holding the TMDB id, per TMDB media type.
+TMDB_PROPERTIES = {"movie": "P4947", "tv": "P4983"}
 
 _PROPERTY_RE = re.compile(r"^P\d+$")
 
@@ -22,14 +22,15 @@ class WikidataError(Exception):
     """Wikidata query failed."""
 
 
-def build_query(property_id: str, tmdb_ids: Iterable[int]) -> str:
+def build_query(property_id: str, tmdb_ids: Iterable[int], media_type: str = "movie") -> str:
     if not _PROPERTY_RE.match(property_id):
         raise ValueError(f"Invalid property id: {property_id}")
+    tmdb_property = TMDB_PROPERTIES[media_type]
     values = " ".join(f'"{int(i)}"' for i in tmdb_ids)
     return (
         "SELECT ?tmdb ?pid WHERE { "
         f"VALUES ?tmdb {{ {values} }} "
-        f"?item wdt:{TMDB_MOVIE_PROPERTY} ?tmdb ; wdt:{property_id} ?pid . "
+        f"?item wdt:{tmdb_property} ?tmdb ; wdt:{property_id} ?pid . "
         "}"
     )
 
@@ -51,14 +52,16 @@ class WikidataResolver:
     def __init__(self, session: aiohttp.ClientSession) -> None:
         self._session = session
 
-    async def provider_ids(self, property_id: str, tmdb_ids: Iterable[int]) -> dict[int, str]:
+    async def provider_ids(
+        self, property_id: str, tmdb_ids: Iterable[int], media_type: str = "movie"
+    ) -> dict[int, str]:
         ids = sorted({int(i) for i in tmdb_ids})
         if not ids:
             return {}
         try:
             async with self._session.get(
                 SPARQL_URL,
-                params={"query": build_query(property_id, ids), "format": "json"},
+                params={"query": build_query(property_id, ids, media_type), "format": "json"},
                 headers={
                     "User-Agent": USER_AGENT,
                     "Accept": "application/sparql-results+json",

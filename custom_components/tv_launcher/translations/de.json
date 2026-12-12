@@ -13,6 +13,16 @@
           "region": "Zweistelliger Ländercode, dessen Streaming-Katalog angezeigt wird, z. B. DE."
         }
       },
+      "services": {
+        "title": "Streaming-Dienste",
+        "description": "Katalog und Suche zeigen nur Filme und Serien, die in diesen Abos enthalten sind.",
+        "data": {
+          "services": "Streaming-Dienste"
+        },
+        "data_description": {
+          "services": "Gibt es einen Titel bei mehreren, startet er bei dem Dienst, den du zuerst gewählt hast. Netflix öffnet den Titel direkt, andere Dienste vorerst nur ihre App."
+        }
+      },
       "reauth_confirm": {
         "title": "TMDB-API-Key erforderlich",
         "description": "Gib einen gültigen TMDB-API-Key ein.",
@@ -31,12 +41,31 @@
     },
     "error": {
       "invalid_auth": "TMDB hat den API-Key abgelehnt.",
-      "cannot_connect": "TMDB ist nicht erreichbar."
+      "cannot_connect": "TMDB ist nicht erreichbar. Absenden, um es erneut zu versuchen.",
+      "no_services": "Wähle mindestens einen Streaming-Dienst."
     },
     "abort": {
       "already_configured": "TV Launcher ist bereits eingerichtet.",
       "reauth_successful": "API-Key aktualisiert.",
       "reconfigure_successful": "Einstellungen aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Streaming-Dienste",
+        "description": "Katalog und Suche zeigen nur Filme und Serien, die in diesen Abos enthalten sind.",
+        "data": {
+          "services": "Streaming-Dienste"
+        },
+        "data_description": {
+          "services": "Gibt es einen Titel bei mehreren, startet er bei dem Dienst, den du zuerst gewählt hast. Netflix öffnet den Titel direkt, andere Dienste vorerst nur ihre App."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "TMDB ist nicht erreichbar. Absenden, um es erneut zu versuchen.",
+      "no_services": "Wähle mindestens einen Streaming-Dienst."
     }
   },
   "config_subentries": {

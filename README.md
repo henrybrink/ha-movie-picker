@@ -1,6 +1,6 @@
 # TV Launcher für Home Assistant
 
-Durchsuche den Katalog deiner Streaming-Dienste direkt in Home Assistant und starte einen Film mit einem Klick auf einem LG webOS TV. Version 0.2 unterstützt Netflix (Filme); Disney+ und HBO Max folgen.
+Durchsuche den Katalog deiner Streaming-Dienste direkt in Home Assistant und starte Filme und Serien mit einem Klick auf einem LG webOS TV. Du wählst die Dienste, die du abonniert hast; Katalog und Suche zeigen nur Titel aus diesen Abos. Netflix-Titel starten direkt, bei allen anderen Diensten öffnet sich vorerst nur die App.
 
 ## Voraussetzungen
 
@@ -14,30 +14,38 @@ Durchsuche den Katalog deiner Streaming-Dienste direkt in Home Assistant und sta
 2. **TV Launcher** installieren, Home Assistant neu starten
 3. Einstellungen → Geräte & Dienste → Integration hinzufügen → **TV Launcher**
 4. TMDB-API-Key und Land (z. B. `DE`) eintragen. Der Key wird sofort geprüft.
+5. Streaming-Dienste auswählen. Zur Auswahl stehen alle Dienste, die TMDB für dein Land kennt.
 
 Gibt es genau einen LG-TV, wird er automatisch hinzugefügt. Weitere TVs fügst du in der Integration über **TV hinzufügen** hinzu. Jeder TV bekommt ein eigenes Gerät mit einer eigenen Media-Player-Entität (`media_player.tv_launcher_<tv>`).
 
-Den API-Key änderst du über **Neu konfigurieren** in der Integration.
+Die Streaming-Dienste änderst du über **Konfigurieren**, den API-Key über **Neu konfigurieren** in der Integration.
 
 ## Nutzung
 
 ### Im Dashboard
 
-Die Integration bringt eine eigene Karte mit und lädt sie automatisch, du musst keine Ressource anlegen. Dashboard bearbeiten → Karte hinzufügen → **TV Launcher**, oder per YAML:
+Leg eine normale **Kachel-Karte** (Tile) für die TV-Launcher-Entität an:
 
 ```yaml
-type: custom:tv-launcher-card
+type: tile
 entity: media_player.tv_launcher_wohnzimmer
-# title: Filme          # optional
+icon: mdi:movie-open-play   # optional
 ```
 
-Die Karte zeigt:
+Ein Tipp auf die Kachel öffnet statt des Standard-Dialogs den Katalog-Dialog der Integration. Das gilt überall, wo Home Assistant den Info-Dialog der Entität öffnet (andere Karten, Suche, Entitätenliste). Die Integration lädt das Skript dafür automatisch, du musst keine Ressource anlegen. Das Zahnrad oben rechts öffnet den Standard-Dialog mit Einstellungen und Verlauf.
 
-- ein **Suchfeld**, das den **gesamten** Katalog des Anbieters durchsucht (über TMDB, auf dem Server)
-- die Kategorien Beliebt, Neu und Bestbewertet, mit „Mehr laden“
-- ein Poster-Raster: ein Tipp auf einen Film startet ihn auf dem TV
+Der Dialog zeigt:
 
-Gezeigt werden nur Filme, die im eingestellten Land im Abo des Anbieters enthalten sind. Der Medienbrowser von Home Assistant („Medien durchsuchen“) funktioniert weiterhin, sein Filterfeld durchsucht aber nur die gerade angezeigte Liste.
+- bei mehreren Diensten: **Alle Dienste** oder einen einzelnen Dienst
+- ein **Suchfeld**, das den **gesamten** Katalog der Dienste nach Filmen und Serien durchsucht (über TMDB, auf dem Server)
+- **Filme** oder **Serien**, jeweils mit den Kategorien Beliebt, Neu und Bestbewertet und „Mehr laden“
+- ein Poster-Raster. Unter dem Poster steht, bei welchem Dienst der Titel startet. Ein Tipp öffnet die **Detailseite**:
+  - Jahr, Genres, Laufzeit bzw. Staffeln, TMDB-Bewertung und Beschreibung (fehlt die deutsche, wird die englische gezeigt)
+  - gibt es den Titel bei mehreren deiner Dienste, wählst du hier, bei welchem er startet
+  - **Abspielen** startet ihn auf dem TV
+  - bei Serien die Folgen jeder Staffel. Einzelne Folgen lassen sich noch nicht direkt starten, Netflix öffnet die Serie.
+
+Gezeigt werden nur Titel, die im eingestellten Land im Abo eines gewählten Dienstes enthalten sind. Gibt es einen Titel bei mehreren deiner Dienste, startet er bei dem, den du in der Auswahl zuerst gewählt hast. Der Medienbrowser von Home Assistant („Medien durchsuchen“) funktioniert weiterhin, sein Filterfeld durchsucht aber nur die gerade angezeigte Liste.
 
 ### Als Aktion
 
@@ -49,12 +57,20 @@ data:
   # entity_id: media_player.wohnzimmer_tv           # optional
 ```
 
-## Wie ein Film gestartet wird
+## Wie ein Titel gestartet wird
 
-1. TV ggf. einschalten, Netflix schließen
-2. Netflix-ID des Films über **Wikidata** (TMDB-ID → Netflix-ID) ermitteln und lokal cachen
-3. Deep Link starten: `m=http://api.netflix.com/catalog/titles/movies/<ID>&source_type=4`
-4. Kennt Wikidata den Film nicht, öffnet sich stattdessen die Netflix-Suche mit dem Filmtitel (experimentell, auf LG noch unbestätigt), sonst nur die App.
+Zuerst wird der TV ggf. eingeschaltet. Dann je nach Dienst:
+
+**Netflix** (Deep Link)
+
+1. Netflix schließen
+2. Netflix-ID des Titels über **Wikidata** (TMDB-ID → Netflix-ID) ermitteln und lokal cachen
+3. Deep Link starten: `m=http://api.netflix.com/catalog/titles/movies/<ID>&source_type=4` (für Filme bestätigt, für Serien noch nicht)
+4. Kennt Wikidata den Titel nicht, öffnet sich stattdessen die Netflix-Suche mit dem Titel (experimentell, auf LG noch unbestätigt), sonst nur die App.
+
+**Prime Video, Disney+, Apple TV+**: Die App wird über ihre bekannte webOS-App-ID geöffnet.
+
+**Alle anderen Dienste** (z. B. HBO Max): Die App wird in der Quellenliste des TVs anhand des Namens gesucht und geöffnet. Findet sich keine passende App, gibt es eine Fehlermeldung.
 
 ## Datenquellen
 
